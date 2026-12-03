@@ -1,0 +1,11 @@
+create table public.guests (code text primary key, shots integer not null default 0 check(shots between 0 and 10));
+create table public.photos (id uuid primary key, code text not null references public.guests(code), created_at timestamptz default now());
+alter table public.guests enable row level security;
+alter table public.photos enable row level security;
+insert into storage.buckets(id,name,public) values ('midori','midori',false);
+create function public.reserve_shot(c text, p uuid) returns boolean language plpgsql as $$ begin update public.guests set shots=shots+1 where code=c and shots<10; if not found then return false; end if; insert into public.photos(id,code) values(p,c); return true; end; $$;
+create function public.release_shot(p uuid) returns void language plpgsql as $$ declare c text; begin delete from public.photos where id=p returning code into c; if found then update public.guests set shots=shots-1 where code=c; end if; end; $$;
+revoke execute on function public.reserve_shot(text,uuid) from public, anon, authenticated;
+revoke execute on function public.release_shot(uuid) from public, anon, authenticated;
+grant execute on function public.reserve_shot(text,uuid) to service_role;
+grant execute on function public.release_shot(uuid) to service_role;
