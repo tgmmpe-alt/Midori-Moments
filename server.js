@@ -1,7 +1,19 @@
 const express=require('express'), {createClient}=require('@supabase/supabase-js'), crypto=require('crypto'), path=require('path');
 const app=express(); app.use(express.json({limit:'3mb'})); app.use(express.static(path.join(__dirname,'public')));
 const db=createClient(process.env.SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY); const bucket=db.storage.from('midori');
-const wrap=f=>async(req,res)=>{try{await f(req,res)}catch(e){res.status(500).json({error:'Request failed. Please retry.'})}};
+const wrap = f => async (req, res) => {
+  try {
+    await f(req, res);
+  } catch (e) {
+    console.error('Backend error:', {
+      code: e.code,
+      message: e.message
+    });
+    res.status(500).json({
+      error: 'Request failed. Please retry.'
+    });
+  }
+};
 const check=r=>{if(r.error)throw r.error;return r.data};
 const key=r=>String(r.headers.authorization||'').replace(/^Bearer /,'');
 const admin=r=>{const a=Buffer.from(key(r)),b=Buffer.from(process.env.ADMIN_KEY||'');return b.length>=24&&a.length===b.length&&crypto.timingSafeEqual(a,b)};
